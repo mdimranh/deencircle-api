@@ -11,12 +11,18 @@ class AESCipher:
             "8545214841226958".encode("utf-8") if iv is None else iv.encode("utf-8")
         )
 
-    def encrypt(self, data):
-        data = pad(data.encode(), 16)
+    def encrypt(self, data: str) -> str:
+        data = pad(data.encode("utf-8"), AES.block_size)
         cipher = AES.new(self.key.encode("utf-8"), AES.MODE_CBC, self.iv)
-        return base64.b64encode(cipher.encrypt(data))
+        encrypted = cipher.encrypt(data)
+        return base64.b64encode(encrypted).decode(
+            "utf-8"
+        )  # ✅ Return clean base64 string
 
-    def decrypt(self, enc):
-        enc = base64.b64decode(enc)
+    def decrypt(self, enc: str) -> str:
+        encrypted_bytes = base64.b64decode(enc.encode("utf-8"))
         cipher = AES.new(self.key.encode("utf-8"), AES.MODE_CBC, self.iv)
-        return unpad(cipher.decrypt(enc), 16)
+        decrypted = cipher.decrypt(encrypted_bytes)
+        return unpad(decrypted, AES.block_size).decode(
+            "utf-8"
+        )  # ✅ Return clean decrypted string

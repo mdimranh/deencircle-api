@@ -1,7 +1,14 @@
+import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .aes import AESCipher
+
+
+def default_serializer(o):
+    if isinstance(o, datetime):
+        return o.isoformat()
+    raise TypeError(f"Type {o.__class__.__name__} not serializable")
 
 
 class JwtToken:
@@ -11,40 +18,42 @@ class JwtToken:
     def __init__(self, token=None) -> None:
         self.token = token
 
-    def getLigeTime(self, key: str) -> str:
+    def getLifeTime(self, key: str) -> str:
         time_map = {
-            "sec": datetime.timedelta(seconds=int(value)),
-            "min": datetime.timedelta(minutes=int(value)),
-            "hour": datetime.timedelta(hours=int(value)),
-            "day": datetime.timedelta(days=int(value)),
-            "mon": datetime.timedelta(days=int(value) * 30),
+            "sec": lambda value: timedelta(seconds=int(value)),
+            "min": lambda value: timedelta(minutes=int(value)),
+            "hour": lambda value: timedelta(hours=int(value)),
+            "day": lambda value: timedelta(days=int(value)),
+            "mon": lambda value: timedelta(days=int(value) * 30),
         }
         match = self.pattern.match(key)
         if not match or len(match.groups()) != 2 or match.group(2) not in time_map:
             raise ValueError("Invalid lifetime format")
         value, unit = self.pattern.match(key).groups()
-        return time_map[unit]
+        return time_map[unit](value)
 
     async def generate(self, data: dict) -> "JwtToken":
         await self.create(data)
         return self
 
-    async def create(self, data: dict, lifetime: str = "1d") -> str:
+    async def create(self, data: dict, lifetime: str = "1day") -> str:
         token_data = {
-            data: data,
-            et: datetime.now() + self.getLigeTime(lifetime),
+            "data": data,
+            "et": datetime.now() + self.getLifeTime(lifetime),
         }
-        self.token = token_data
+        self.token = await self.encode(token_data)
 
-    async def refresh(self, data: dict, lifetime: str = "1d") -> str:
+    async def refresh(self, data: dict, lifetime: str = "1day") -> str:
         token_data = {
-            data: data,
-            et: datetime.now() + self.getLigeTime(lifetime),
+            "data": data,
+            "et": datetime.now() + self.getLifeTime(lifetime),
         }
-        self.token = token_data
+        self.token = await self.encode(token_data)
 
     async def encode(self, data: dict) -> str:
-        return self.cipher.encrypt(self.token)
+        data = json.dumps(data, default=default_serializer)
+        return self.cipher.encrypt(data)
 
     async def decode(self, token: str) -> dict:
-        return self.cipher.decrypt(token)
+        decoded = self.cipher.decrypt(token)
+        return json.loads(decoded)

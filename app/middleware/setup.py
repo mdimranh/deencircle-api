@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.middleware.auth import AuthMiddleware
 from app.middleware.response import ProcessTimeMiddleware
 
 
@@ -13,4 +14,5 @@ def setup_middleware(app: FastAPI) -> None:
         allow_headers=["*"],
     )
 
+    app.add_middleware(AuthMiddleware)
     app.add_middleware(ProcessTimeMiddleware)
